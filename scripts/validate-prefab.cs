@@ -1,0 +1,18 @@
+var origin=roots[index];var file=AssetDatabase.GetAssetPath(origin);
+if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("validate requires a Prefab asset");
+if(!file.StartsWith(outDir+"/",StringComparison.Ordinal))throw new InvalidOperationException("Prefab outside OUT");
+var assets=AssetDatabase.GetDependencies(file,true);
+var outside=assets.Where(p=>p.StartsWith("Assets/")&&!p.StartsWith(outDir+"/",StringComparison.Ordinal)).ToArray();
+var tools=AssetDatabase.FindAssets("",new[]{outDir}).Select(AssetDatabase.GUIDToAssetPath).Where(p=>p.EndsWith(".asmdef")||p.EndsWith(".cs")).ToArray();
+var absent=required.Where(p=>!AssetDatabase.LoadMainAssetAtPath(outDir+"/"+p)).ToArray();
+var flags=FaceTrackingMappingValidator.CollectIssues(d);
+var warnings=FaceTrackingExpressionValidator.CollectWarnings(d);
+var scripts=avatar.GetComponentsInChildren<Transform>(true).Sum(t=>GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject));
+var bones=avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true).Sum(r=>r.bones.Count(t=>!t));
+var shapes=flags.UnresolvedBlendshapes.Count()+flags.AmbiguousMeshPaths.Count();
+var routed=d.faceTrackingParameterBehaviors.Where(b=>b.targetMode.ToString()=="ForwardToAnimator").Select(b=>b.outputParameterName).ToArray();
+var drops=routed.Where(n=>!declared.Contains(n)).ToArray();
+log.AppendLine("dependencies="+assets.Length+" outside="+string.Join(",",outside)+" packages="+string.Join(",",assets.Where(p=>p.StartsWith("Packages/")).Select(p=>p.Split('/')[1]).Distinct()));
+log.AppendLine("editorCandidates="+string.Join(",",tools)+" absent="+string.Join(",",absent));
+log.AppendLine("SDK ops="+VRC.SDK3.Avatars.FaceTrackingPerformanceScanner.CountOperations(d,null)+" warnings="+warnings.Count()+" unresolved="+shapes+" missingScripts="+scripts+" missingBones="+bones+" missingFloats="+string.Join(",",drops));
+if(!d.enableFaceTracking||flags.HasMappingsButNoMeshes||outside.Length+absent.Length+scripts+bones+shapes+drops.Length>0||warnings.Any())throw new InvalidOperationException(log.ToString());
